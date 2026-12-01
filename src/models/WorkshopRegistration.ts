@@ -1,7 +1,8 @@
 import mongoose, { Document, Schema } from 'mongoose';
 
 export interface IWorkshopRegistration extends Document {
-  registrationId: string; // e.g. "WS26-4892"
+  registrationId: string; // e.g. "WS26-4892", "PB26-4892", "PT26-4892"
+  workshopId?: string;
   workshopName: string;
   studentName: string;
   email: string;
@@ -26,6 +27,7 @@ export interface IWorkshopRegistration extends Document {
 const WorkshopRegistrationSchema = new Schema<IWorkshopRegistration>(
   {
     registrationId: { type: String, required: true, unique: true, index: true },
+    workshopId: { type: String, default: 'webspark-ai-2026', index: true },
     workshopName: {
       type: String,
       default: 'WebSpark AI - AI Website Building Workshop',

@@ -11,41 +11,121 @@ export const workshopRouter = new Hono();
 // Holds only real runtime registrations (no demo seed data)
 const IN_MEMORY_REGISTRATIONS = new Map<string, any>();
 
-// Helper to generate a unique registration code like WS26-4892
-function generateRegistrationId(): string {
+// Catalog of active workshops
+const WORKSHOPS_CATALOG = [
+  {
+    id: 'power-bi-2026',
+    prefix: 'PB26',
+    title: 'Power BI Workshop',
+    fullTitle: 'Power BI Workshop - Hands-On Practical Training',
+    tagline: 'Build a Real-Time Project • Turn Data into Powerful Insights!',
+    subtitle: 'Power BI Fundamentals, Data Import & Cleaning, Interactive Charts, Dashboard Creation & Real-Time Project',
+    fee: 99,
+    originalFee: 999,
+    currency: 'INR',
+    date: '19 December 2026',
+    time: '5:00 PM – 7:00 PM',
+    mode: 'Online Workshop (Interactive Live Stream)',
+    venue: 'Live Online Interactive Session',
+    helpline: '9344337331',
+    highlights: [
+      '📊 Power BI Fundamentals',
+      '🧹 Data Import & Data Cleaning',
+      '📈 Interactive Charts & Visualizations',
+      '🎛️ Dashboard Creation',
+      '🚀 Real-Time Project Development',
+      '🎓 Digital Certificate of Participation',
+    ],
+    organizer: 'WeGrow Skill Campus & B School',
+    posterUrl: '/power-bi-workshop.jpg',
+  },
+  {
+    id: 'paytech-builder-2026',
+    prefix: 'PT26',
+    title: 'PayTech Builder',
+    fullTitle: 'PayTech Builder - Build an Online Payment Gateway',
+    tagline: 'React + Python + Razorpay • Understand the complete payment flow — from Pay Now to Verified!',
+    subtitle: 'Beginner Friendly | Practical Workshop — Hands-On Live Project',
+    fee: 99,
+    originalFee: 999,
+    currency: 'INR',
+    date: 'Upcoming Live Batch (Limited Seats)',
+    time: 'Hands-On Live Project',
+    mode: 'Practical Workshop (Offline / Hybrid)',
+    venue: 'WeGrow B-School, Ayyapan Kovil Opp., Sivakasi – 626123',
+    helpline: '93443 37331',
+    highlights: [
+      '⚛️ React Payment UI',
+      '🐍 Python Flask API',
+      '💳 Razorpay Test Checkout',
+      '🧾 Course Fee Payment (Name, Course & Amount)',
+      '🗄️ Payment Verification & Transaction Records (SQLite)',
+      '🎓 Hands-On Practical Certificate',
+    ],
+    organizer: 'WeGrow Skill Campus & B School',
+    posterUrl: '/paytech-builder-workshop.jpg',
+  },
+  {
+    id: 'webspark-ai-2026',
+    prefix: 'WS26',
+    title: 'WebSpark AI',
+    fullTitle: 'WebSpark AI - AI Website Building Workshop',
+    tagline: 'Build Your Own Website with AI!',
+    subtitle: 'Build a real website with AI. No coding needed. Live hands-on learning!',
+    fee: 99,
+    originalFee: 499,
+    currency: 'INR',
+    date: '05 December 2026',
+    time: '10:30 AM – 12:30 PM',
+    mode: 'Offline Workshop (We Grow Skill Campus – Srivilliputhur)',
+    venue: 'We Grow Skill Campus – Srivilliputhur',
+    helpline: '+91 9363337331',
+    highlights: [
+      '🌐 Build a real website with AI',
+      '🚫 No coding needed',
+      '💻 Live, hands-on learning',
+      '🚀 Publish your own website live on internet',
+      '🎓 Digital Certificate of Participation from WeGrow B School',
+      '📁 Free AI Web Templates & Prompt Cheat Sheets',
+    ],
+    organizer: 'WeGrow Skill Campus & B School',
+    posterUrl: '/webspark-ai-workshop.jpg',
+  },
+];
+
+function resolveWorkshop(workshopId?: string, workshopName?: string) {
+  if (workshopId) {
+    const found = WORKSHOPS_CATALOG.find((w) => w.id === workshopId);
+    if (found) return found;
+  }
+  if (workshopName) {
+    const lower = workshopName.toLowerCase();
+    const found = WORKSHOPS_CATALOG.find(
+      (w) =>
+        w.fullTitle.toLowerCase() === lower ||
+        w.title.toLowerCase() === lower ||
+        lower.includes(w.title.toLowerCase())
+    );
+    if (found) return found;
+  }
+  return WORKSHOPS_CATALOG[2]; // default WebSpark AI for backwards compatibility
+}
+
+// Helper to generate a unique registration code like PB26-4892, PT26-4892, or WS26-4892
+function generateRegistrationId(prefix = 'WS26'): string {
   const randomDigits = Math.floor(1000 + Math.random() * 9000);
-  return `WS26-${randomDigits}`;
+  return `${prefix}-${randomDigits}`;
 }
 
 // -------------------------------------------------------------------
 // 1. GET /api/workshop/details
-// Public endpoint returning official workshop metadata
+// Public endpoint returning official workshop metadata & catalog
 // -------------------------------------------------------------------
 workshopRouter.get('/details', (c) => {
   return c.json({
     success: true,
-    workshop: {
-      id: 'webspark-ai-2026',
-      title: 'WebSpark AI - AI Website Building Workshop',
-      tagline: 'Build Your Own Website with AI!',
-      subtitle: 'Build a real website with AI. No coding needed. Live hands-on learning!',
-      fee: 99,
-      currency: 'INR',
-      date: '28 November 2026',
-      time: '5:00 PM – 7:00 PM',
-      mode: 'Online Workshop (Interactive Live Stream)',
-      helpline: '93443 37331',
-      highlights: [
-        '🌐 Build a real website with AI',
-        '🚫 No coding needed',
-        '💻 Live, hands-on learning',
-        '🚀 Publish your own website live on internet',
-        '🎓 Digital Certificate of Participation from WeGrow B School',
-        '📁 Free AI Web Templates & Prompt Cheat Sheets',
-      ],
-      organizer: 'WeGrow Skill Campus & B School',
-      posterUrl: '/webspark-ai-workshop.jpg',
-    },
+    workshop: WORKSHOPS_CATALOG[0],
+    workshops: WORKSHOPS_CATALOG,
   });
 });
 
@@ -56,7 +136,7 @@ workshopRouter.get('/details', (c) => {
 workshopRouter.post('/create-order', async (c) => {
   try {
     const body = await c.req.json();
-    const { studentName, email, phone, schoolName, grade, city, notes } = body;
+    const { studentName, email, phone, schoolName, grade, city, notes, workshopId, workshopName } = body;
 
     if (!studentName || !studentName.trim()) {
       return c.json({ success: false, message: 'Student full name is required' }, 400);
@@ -71,22 +151,25 @@ workshopRouter.post('/create-order', async (c) => {
       return c.json({ success: false, message: 'School / Institution name is required' }, 400);
     }
 
-    const registrationId = generateRegistrationId();
+    const selectedWorkshop = resolveWorkshop(workshopId, workshopName);
+    const registrationId = generateRegistrationId(selectedWorkshop.prefix);
     const receiptId = `RCPT_${registrationId}`;
-    const amountInInr = Number(body.amount) > 0 ? Number(body.amount) : 99; // Supports ₹2 test or ₹99 standard fee
+    const amountInInr = Number(body.amount) > 0 ? Number(body.amount) : selectedWorkshop.fee;
 
     // 1. Create Razorpay order (₹2 -> 200 paise, or ₹99 -> 9900 paise)
     const orderData = await createRazorpayOrder(amountInInr, receiptId, {
       registrationId,
+      workshopId: selectedWorkshop.id,
       studentName: studentName.trim(),
       email: email.trim().toLowerCase(),
       phone: phone.trim(),
-      workshop: amountInInr === 2 ? 'WebSpark AI Workshop (Live Test ₹2)' : 'WebSpark AI Workshop',
+      workshop: amountInInr === 2 ? `${selectedWorkshop.title} (Live Test ₹2)` : selectedWorkshop.fullTitle,
     });
 
     const newRecord = {
       registrationId,
-      workshopName: 'WebSpark AI - AI Website Building Workshop',
+      workshopId: selectedWorkshop.id,
+      workshopName: workshopName?.trim() || selectedWorkshop.fullTitle,
       studentName: studentName.trim(),
       email: email.trim().toLowerCase(),
       phone: phone.trim(),
@@ -229,31 +312,33 @@ workshopRouter.post('/verify-payment', async (c) => {
       }
     }
 
+    const selectedWorkshop = resolveWorkshop(body.workshopId, body.workshopName);
     const finalRecord = dbUpdated || matchedRecord || {
-      registrationId: registrationId || generateRegistrationId(),
-      workshopName: 'WebSpark AI - AI Website Building Workshop',
+      registrationId: registrationId || generateRegistrationId(selectedWorkshop.prefix),
+      workshopId: body.workshopId || selectedWorkshop.id,
+      workshopName: body.workshopName || selectedWorkshop.fullTitle,
       studentName: body.studentName || 'Participant',
       email: body.email || '',
       phone: body.phone || '',
       schoolName: body.schoolName || '',
       grade: body.grade || '',
       city: body.city || '',
-      amount: matchedRecord?.amount || Number(body.amount) || 99,
+      amount: matchedRecord?.amount || Number(body.amount) || selectedWorkshop.fee,
       paymentStatus: 'paid',
       razorpayOrderId: razorpay_order_id,
       razorpayPaymentId: razorpay_payment_id,
       paidAt: now,
     };
 
+    const resolvedMeta = resolveWorkshop(finalRecord.workshopId, finalRecord.workshopName);
+
     // 3. Dispatch WhatsApp Confirmation Notice (asynchronous, non-blocking)
     if (finalRecord.phone) {
       try {
-        const messageText = `🎉 *Registration Confirmed! WebSpark AI Workshop*\n\nDear ${finalRecord.studentName},\n\nYour seat for *WebSpark AI - AI Website Building Workshop* is successfully booked!\n\n📋 *Registration ID:* ${finalRecord.registrationId}\n💰 *Amount Paid:* ₹${finalRecord.amount || 99} (Paid via Razorpay)\n💳 *Payment Ref:* ${razorpay_payment_id}\n\n🗓️ *Date:* 28 November 2026\n⏰ *Time:* 5:00 PM – 7:00 PM\n💻 *Mode:* Live Online Workshop\n📞 *Helpline:* 93443 37331\n\nWe will share the meeting joining link and AI website templates on your WhatsApp 2 hours before the session.\n\n_WeGrow Skill Campus & B School_`;
-
         sendWhatsAppTemplate({
           contact: finalRecord.phone,
           template: 'general_notice',
-          params: [finalRecord.studentName, 'WebSpark AI Workshop', 'Confirmed'],
+          params: [finalRecord.studentName, resolvedMeta.title, 'Confirmed'],
           name: finalRecord.studentName,
         }).catch((e) => console.warn('[Workshop WA Dispatch Info]:', e.message));
       } catch (waErr) {
@@ -268,7 +353,7 @@ workshopRouter.post('/verify-payment', async (c) => {
           <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 16px; background-color: #ffffff;">
             <div style="text-align: center; margin-bottom: 24px;">
               <h2 style="color: #0B1F4D; margin: 0; font-size: 24px;">WeGrow Skill Campus &amp; B School</h2>
-              <p style="color: #F26A1B; font-weight: bold; margin-top: 4px; font-size: 16px;">WebSpark AI - AI Website Building Workshop</p>
+              <p style="color: #F26A1B; font-weight: bold; margin-top: 4px; font-size: 16px;">${resolvedMeta.fullTitle}</p>
             </div>
             
             <div style="background-color: #EEF8F1; border: 1px solid #B8E4C7; border-radius: 12px; padding: 16px; margin-bottom: 20px; text-align: center;">
@@ -277,7 +362,7 @@ workshopRouter.post('/verify-payment', async (c) => {
             </div>
 
             <p style="color: #334155; font-size: 15px;">Dear <strong>${finalRecord.studentName}</strong>,</p>
-            <p style="color: #334155; font-size: 14px; line-height: 1.6;">Thank you for registering for our hands-on <strong>WebSpark AI Workshop</strong>. Here are your confirmed workshop details:</p>
+            <p style="color: #334155; font-size: 14px; line-height: 1.6;">Thank you for registering for our hands-on <strong>${resolvedMeta.title}</strong>. Here are your confirmed workshop details:</p>
 
             <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 14px;">
               <tr>
@@ -290,15 +375,15 @@ workshopRouter.post('/verify-payment', async (c) => {
               </tr>
               <tr>
                 <td style="padding: 8px 12px; border-bottom: 1px solid #f1f5f9; color: #64748b;">Workshop Date:</td>
-                <td style="padding: 8px 12px; border-bottom: 1px solid #f1f5f9; font-weight: 700; color: #F26A1B;">28 November 2026</td>
+                <td style="padding: 8px 12px; border-bottom: 1px solid #f1f5f9; font-weight: 700; color: #F26A1B;">${resolvedMeta.date}</td>
               </tr>
               <tr>
                 <td style="padding: 8px 12px; border-bottom: 1px solid #f1f5f9; color: #64748b;">Time:</td>
-                <td style="padding: 8px 12px; border-bottom: 1px solid #f1f5f9; font-weight: 700; color: #0B1F4D;">5:00 PM – 7:00 PM (IST)</td>
+                <td style="padding: 8px 12px; border-bottom: 1px solid #f1f5f9; font-weight: 700; color: #0B1F4D;">${resolvedMeta.time}</td>
               </tr>
               <tr>
-                <td style="padding: 8px 12px; border-bottom: 1px solid #f1f5f9; color: #64748b;">Mode:</td>
-                <td style="padding: 8px 12px; border-bottom: 1px solid #f1f5f9; font-weight: 600; color: #0f172a;">Online Interactive Workshop</td>
+                <td style="padding: 8px 12px; border-bottom: 1px solid #f1f5f9; color: #64748b;">Mode / Venue:</td>
+                <td style="padding: 8px 12px; border-bottom: 1px solid #f1f5f9; font-weight: 600; color: #0f172a;">${resolvedMeta.venue}</td>
               </tr>
               <tr>
                 <td style="padding: 8px 12px; border-bottom: 1px solid #f1f5f9; color: #64748b;">Fee Paid:</td>
@@ -306,25 +391,25 @@ workshopRouter.post('/verify-payment', async (c) => {
               </tr>
               <tr>
                 <td style="padding: 8px 12px; border-bottom: 1px solid #f1f5f9; color: #64748b;">Helpline:</td>
-                <td style="padding: 8px 12px; border-bottom: 1px solid #f1f5f9; font-weight: 600; color: #0f172a;">+91 93443 37331</td>
+                <td style="padding: 8px 12px; border-bottom: 1px solid #f1f5f9; font-weight: 600; color: #0f172a;">${resolvedMeta.helpline}</td>
               </tr>
             </table>
 
             <div style="background-color: #FFF8EF; border-left: 4px solid #F26A1B; padding: 12px 16px; border-radius: 6px; margin-bottom: 24px;">
               <p style="margin: 0; font-size: 13px; color: #7c2d12; line-height: 1.5;">
-                <strong>What to prepare:</strong> Have a laptop or desktop with Chrome browser and internet connection ready. No prior coding experience is needed!
+                <strong>What to prepare:</strong> Have a laptop or desktop ready. We will share joining instructions &amp; resources on your WhatsApp!
               </p>
             </div>
 
             <p style="font-size: 13px; color: #94a3b8; text-align: center; margin-top: 24px;">
-              WeGrow Skill Campus &amp; B School &bull; Virudhunagar &amp; Sivakasi &bull; Helpline: 93443 37331
+              WeGrow Skill Campus &amp; B School &bull; Sivakasi &amp; Srivilliputhur &bull; Helpline: ${resolvedMeta.helpline}
             </p>
           </div>
         `;
 
         dispatchEmailGateway(
           finalRecord.email,
-          `Registration Confirmed: WebSpark AI Workshop (${finalRecord.registrationId})`,
+          `Registration Confirmed: ${resolvedMeta.title} (${finalRecord.registrationId})`,
           emailHtml
         ).catch((e) => console.warn('[Workshop Email Dispatch Info]:', e.message));
       } catch (emailErr) {
@@ -334,7 +419,7 @@ workshopRouter.post('/verify-payment', async (c) => {
 
     return c.json({
       success: true,
-      message: 'Payment verified successfully! Welcome to WebSpark AI Workshop.',
+      message: `Payment verified successfully! Welcome to ${resolvedMeta.title}.`,
       data: finalRecord,
     });
   } catch (err: any) {
@@ -350,6 +435,7 @@ workshopRouter.post('/verify-payment', async (c) => {
 workshopRouter.get('/registrations', async (c) => {
   try {
     const statusFilter = c.req.query('status') || ''; // 'paid', 'pending', or all
+    const workshopFilter = c.req.query('workshopId') || ''; // optional workshopId filter
     const searchQuery = (c.req.query('search') || '').toLowerCase().trim();
 
     let dbRecords: any[] = [];
@@ -383,7 +469,15 @@ workshopRouter.get('/registrations', async (c) => {
     }
 
     // All real records
-    const rawAll = Array.from(regMap.values());
+    let rawAll = Array.from(regMap.values());
+
+    // Optional workshopId filter (if specified and not 'all')
+    if (workshopFilter && workshopFilter !== 'all') {
+      rawAll = rawAll.filter((r) => {
+        const inferredId = r.workshopId || resolveWorkshop(undefined, r.workshopName).id;
+        return inferredId === workshopFilter;
+      });
+    }
 
     // Calculate accurate KPI metrics across all real records
     const totalRegistrations = rawAll.length;
@@ -419,6 +513,7 @@ workshopRouter.get('/registrations', async (c) => {
           (r.phone && r.phone.toLowerCase().includes(searchQuery)) ||
           (r.schoolName && r.schoolName.toLowerCase().includes(searchQuery)) ||
           (r.registrationId && r.registrationId.toLowerCase().includes(searchQuery)) ||
+          (r.workshopName && r.workshopName.toLowerCase().includes(searchQuery)) ||
           (r.city && r.city.toLowerCase().includes(searchQuery)) ||
           (r.razorpayPaymentId && r.razorpayPaymentId.toLowerCase().includes(searchQuery))
         );
@@ -451,19 +546,21 @@ workshopRouter.get('/registrations', async (c) => {
 workshopRouter.post('/manual-register', async (c) => {
   try {
     const body = await c.req.json();
-    const { studentName, email, phone, schoolName, grade, city, paymentStatus, notes } = body;
+    const { studentName, email, phone, schoolName, grade, city, paymentStatus, notes, workshopId, workshopName } = body;
 
     if (!studentName || !phone) {
       return c.json({ success: false, message: 'Student Name and Phone number are required' }, 400);
     }
 
-    const registrationId = generateRegistrationId();
+    const selectedWorkshop = resolveWorkshop(workshopId, workshopName);
+    const registrationId = generateRegistrationId(selectedWorkshop.prefix);
     const status = paymentStatus === 'pending' ? 'pending' : 'paid';
     const now = new Date();
 
     const record = {
       registrationId,
-      workshopName: 'WebSpark AI - AI Website Building Workshop',
+      workshopId: selectedWorkshop.id,
+      workshopName: workshopName?.trim() || selectedWorkshop.fullTitle,
       studentName: studentName.trim(),
       email: (email || `${phone}@temp.wegrow.edu`).trim().toLowerCase(),
       phone: phone.trim(),
@@ -600,6 +697,7 @@ workshopRouter.get('/export-csv', async (c) => {
 
     const headers = [
       'Registration ID',
+      'Workshop',
       'Student Name',
       'Phone Number',
       'Email',
@@ -615,6 +713,7 @@ workshopRouter.get('/export-csv', async (c) => {
 
     const rows = list.map((r) => [
       r.registrationId,
+      `"${(r.workshopName || 'WebSpark AI - AI Website Building Workshop').replace(/"/g, '""')}"`,
       `"${(r.studentName || '').replace(/"/g, '""')}"`,
       r.phone,
       r.email,
